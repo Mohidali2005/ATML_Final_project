@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 
 MODE = "probe"
-COMMIT = "SET-ME-AFTER-THE-PUSH"
+COMMIT = "51083bc6d52fc2fedfd485ee079a162e8d3b1285"
 DATA_SOURCE = "hf"
 GPUS = 2
 REPO = "https://github.com/Mohidali2005/ATML_Final_project.git"

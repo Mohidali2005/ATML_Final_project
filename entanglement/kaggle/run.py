@@ -11,7 +11,7 @@ from kaggle_secrets import UserSecretsClient
 
 # probe tries two scenes and smoke runs every step on ten scenes while full4b and full8b run the whole study for one model
 MODE = "full8b"
-COMMIT = "d7ce899e52b88033d8ab18eaa2ee74c9a7123630"
+COMMIT = "51083bc6d52fc2fedfd485ee079a162e8d3b1285"
 REPO = "https://github.com/Mohidali2005/ATML_Final_project.git"
 # a notebook can set the mode commit and repo through these variables instead of editing this file
 MODE = os.environ.get("TANGLE_MODE",MODE)

@@ -12,7 +12,7 @@ from kaggle_secrets import UserSecretsClient
 # MODEL is qwen4b for the main study and gemma4e4b for the replication, which starts with layersweepprobe and layersweep
 MODEL = "qwen4b"
 MODE = "test"
-COMMIT = "7e10dccc59b4c1f787e3ad4ff5fdcf8e1c59ce39"
+COMMIT = "51083bc6d52fc2fedfd485ee079a162e8d3b1285"
 REPO = "https://github.com/Mohidali2005/ATML_Final_project.git"
 INSTALL = ["transformers==5.22.1"]
 CODE = Path("/tmp/code")
