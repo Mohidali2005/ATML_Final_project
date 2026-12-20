@@ -1,0 +1,15 @@
+# python 3.11
+# torch and torchvision come from the cpu or cuda wheel index that fits the machine
+torch==2.11.0
+torchvision==0.26.0
+transformers==5.22.1
+accelerate
+datasets
+huggingface_hub
+numpy
+pandas
+scipy
+scikit-learn
+statsmodels
+matplotlib
+Pillow
