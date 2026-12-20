@@ -18,6 +18,7 @@ from untangle.paths import EDITORS
 from untangle.paths import EVAL
 from untangle.paths import MECHANISM
 from untangle.paths import RANK
+from untangle.paths import SLOTS
 
 # every gpu stage of part 2 with the worker that runs it and the files it leaves
 # a single stage runs as one process and is done when its file exists
@@ -44,6 +45,10 @@ STAGES = {
     # the leave out run of RULES section 13 trains each fold's sae and mlp without the held out versions and edits every version
     "lovofit":{"module":"untangle.crossfit","folder":EDITORS,"pattern":"lovo/fold*/*.json","expected":len(config.LOVO_JOBS),"args":["--leave-out"],"no_model":True,"frozen":True},
     "lovo":{"module":"untangle.evaluate","folder":EVAL,"pattern":"lovo/chunk_*.csv","args":["--rows","lovo"],"frozen":True},
+    # the slot analysis of RULES section 14 trains the partitioned sae of two folds on every version and without the held out ones and reads its slots
+    "slotfit":{"module":"untangle.crossfit","folder":EDITORS,"pattern":"crossfit/fold*/*.json","expected":len(config.SLOT_JOBS),"args":["--families","partitioned","--folds",*map(str,config.SLOT_FOLDS)],"no_model":True,"frozen":True},
+    "slotfitlovo":{"module":"untangle.crossfit","folder":EDITORS,"pattern":"lovo/fold*/*.json","expected":len(config.SLOT_JOBS),"args":["--leave-out","--families","partitioned","--folds",*map(str,config.SLOT_FOLDS)],"no_model":True,"frozen":True},
+    "slots":{"module":"untangle.slots","folder":SLOTS,"single":"slots.npz","frozen":True},
 }
 # kaggle gives two t4 gpus
 GPUS = 2

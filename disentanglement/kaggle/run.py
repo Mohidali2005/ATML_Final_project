@@ -40,6 +40,9 @@ MODES = {
     # the leave out run of RULES section 13 with the same six scene probe as the test
     "lovoprobe":{"scenes":"6","chunk":"1","stages":["acts","lovofit","lovo"]},
     "lovo":{"scenes":"0","chunk":"20","stages":["acts","lovofit","lovo"]},
+    # the slot analysis of RULES section 14 with a six scene probe that gives each of the two folds one scene to read
+    "slotsprobe":{"scenes":"6","chunk":"1","stages":["acts","slotfit","slotfitlovo","slots"]},
+    "slots":{"scenes":"0","chunk":"20","stages":["acts","slotfit","slotfitlovo","slots"]},
 }
 
 

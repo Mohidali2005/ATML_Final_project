@@ -117,5 +117,14 @@ CROSSFIT_JOBS = [(fold,family) for family in ["plain","partitioned","cheap"] for
 # the leave out run trains each fold's sae and mlp without these versions and then edits every version (RULES section 13)
 HELD_OUT = ["text_traps","everything"]
 LOVO_JOBS = [(fold,family) for family in ["partitioned","cheap"] for fold in range(FOLDS)]
+# the slot analysis of RULES section 14 reads the partitioned sae of these folds, trained on every version and without the held out ones
+SLOT_FOLDS = [0,1]
+SLOT_JOBS = [(fold,"partitioned") for fold in SLOT_FOLDS]
+# the version profile of a slot is over the base versions because everything contains all three
+SLOT_VERSIONS = ["random_objects","lookalikes","text_traps"]
+# a slot is active on this share of base clutter squares, type specific above the first share and shared below the second
+SLOT_ACTIVE = 0.05
+SLOT_SPECIFIC = 0.6
+SLOT_SHARED = 0.45
 # the editors whose leak left and version information the mechanism tables read from the saved activations
 MECHANISM = ["sae","sae_random","lin_a","lin_b","plain_sae","mlp"]

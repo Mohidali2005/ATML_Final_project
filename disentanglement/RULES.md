@@ -255,6 +255,54 @@ autoencoder never saw in training.
 8. **Compute.** One Kaggle session (activations, the leave-out fits and the evaluation, about 3 GPU hours), after a
    6-scene probe.
 
+## 14. What the clutter slots respond to (fixed before any slot was read)
+
+Asks why section 13 failed: does the clutter block hold one group of slots per kind of clutter? Nothing here changes
+an earlier result, and nothing in section 13 is reinterpreted by it. It is a description of what the slots do.
+
+1. **What is read.** Partitioned SAEs with the frozen settings of section 10, trained again in one session on folds 0
+   and 1 (each trained on the other four folds' scenes, as in section 2): the full SAE on every version and the
+   leave-out SAE of section 13 (trained without `text_traps` and `everything`). They are new training runs of the same
+   settings and are not the editors of the earlier runs. Everything is read on the 85 scenes each fold edits, never on a
+   scene its SAE trained on, from the saved layer 16 activations.
+2. **Squares.** Clean picture: all squares. Each cluttered version: its clutter squares (any pixel differs from the
+   clean twin) and its untouched squares, separately. Slot activation is the clutter block's ReLU output of the
+   normalised notes, as the edit uses it.
+3. **Version profile of a slot.** For slot i, a_i(v) is its mean activation on the clutter squares of version v. The
+   profile is p_i(v) = a_i(v) / sum over v of a_i(v), over the three base versions `random_objects`, `lookalikes` and
+   `text_traps` (`everything` contains all three, so it is reported but left out of the profile). Uniform is 1/3.
+   A slot is **active** if it fires (activation above 0) on at least 5% of the clutter squares of the three base
+   versions pooled, **type-specific** if it is active and its largest p_i is at least 0.6, **shared** if it is active
+   and its largest p_i is below 0.45, and mixed otherwise. The mass of a slot is its total activation over those
+   squares; shares of mass are over active slots.
+4. **Primary reading (full SAE, the two folds pooled and each fold alone).**
+
+   | Share of mass in type-specific slots | Reading |
+   |---|---|
+   | at least 50% | The clutter block is a catalogue of clutter types. |
+   | below 50%, and share of mass in shared slots at least 50% | The slots are shared across types. |
+   | anything else | Mixed. |
+
+   The reading must hold in both folds to be stated; if the folds disagree it is reported as mixed.
+5. **Reported alongside.** (a) The number of slots in each class and the number of type-specific slots per version.
+   (b) Firing rate of every slot on clean squares and on untouched squares. (c) For each slot, the five squares of the
+   base versions that activate it most (scene, version, square, activation), and pictures of the squares of the twelve
+   slots with the most mass. (d) The share of the leak 1 − cos(h, h_c) that the full edit of section 10 removes, per
+   version and square type, for both SAEs. (e) For the leave-out SAE, its mean total clutter-block activation per clutter
+   square of each base version, and each of its slots' version profile. (f) The largest cosine between each full-SAE
+   clutter decoder direction and the leave-out SAE's clutter decoder directions, for the text-specific slots against
+   the others, in the same fold.
+6. **Secondary reading (leave-out SAE, the two folds pooled).** The leak share removed on `text_traps` clutter squares
+   by the leave-out SAE, as a fraction of what the full SAE removes on the same squares. **At most 0.5: the unseen
+   clutter is mostly not captured by the slots. Above 0.5: it is captured, and the failure of section 13 is not a missing
+   type.**
+7. **Checks** (all before any number is read): the clutter decoder columns have unit length; the full SAEs and the
+   leave-out SAEs trained on the folds' own training scenes and not on the 85 test scenes of their fold; the leave-out
+   SAEs saw no held-out version; two passes of the same clean picture gave identical activations; every number is
+   finite; the leak of the clean picture against itself is below 1e-4 per square (it is 0 up to rounding); the model is not run in this analysis.
+8. **Compute.** One Kaggle session: activations of all 500 scenes, the four SAE fits, the slot tables, about 1.5 GPU
+   hours, after a 6-scene probe.
+
 ## Change log
 
 - 2026-12-03: frozen as above.
@@ -362,3 +410,6 @@ autoencoder never saw in training.
   (4 training scenes per fold); evaluate.py exempts probes from that gate by design.
 - 2026-12-20, before any leave-out data: section 13 added for the leave-one-version-out run, the first optional run of
   the plan. Sections 1 to 12 and every earlier result are unchanged.
+- 2026-12-20, before any slot was read: section 14 added for the clutter slot analysis. It runs after section 13 and
+  describes the slots; it changes no earlier rule or result.
+- 2026-12-20, still before any slot was read: rule 14.7's clean picture check now says below 1e-4 per square instead of 0, because 1 - cos of a vector with itself is 1e-6 in floating point. Nothing else changed.

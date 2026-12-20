@@ -21,6 +21,8 @@ parser.add_argument("--model",default=config.MODEL)
 parser.add_argument("--worker",type=int,default=0)
 parser.add_argument("--workers",type=int,default=1)
 parser.add_argument("--leave-out",action="store_true",help="train the sae and mlp without the held out versions (RULES section 13)")
+parser.add_argument("--folds",type=int,nargs="+",default=None,help="train only these folds (the slot analysis of RULES section 14 reads two)")
+parser.add_argument("--families",nargs="+",default=None,help="train only these families of editors")
 
 
 def prepare(acts,fold,device,versions=None):
@@ -55,6 +57,7 @@ if __name__=="__main__":
     frozen = config.FROZEN
     root = EDITORS/args.model/args.dataset/("lovo" if args.leave_out else "crossfit")
     jobs = config.LOVO_JOBS if args.leave_out else config.CROSSFIT_JOBS
+    jobs = [(fold,family) for fold,family in jobs if (args.folds is None or fold in args.folds) and (args.families is None or family in args.families)]
     mine = [job for n,job in enumerate(jobs) if n%args.workers==args.worker and not (root/f"fold{job[0]}"/f"{job[1]}.json").exists()]
     acts = load_acts(ACTS/args.model/args.dataset,frozen["layer"]) if mine else None
     # the leave out run keeps the clean twins and the versions it does not hold out

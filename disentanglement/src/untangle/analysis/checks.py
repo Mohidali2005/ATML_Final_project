@@ -147,6 +147,10 @@ for root in sorted(r for name in ["crossfit","lovo"] for r in (args.results/"edi
     fold_of = folds()
     lovo = root.name=="lovo"
     expected = config.LOVO_JOBS if lovo else config.CROSSFIT_JOBS
+    # the slot analysis trains only the partitioned autoencoder of two folds and its quiet number is not a gate
+    slot_run = environment["mode"].startswith("slots")
+    if slot_run:
+        expected = config.SLOT_JOBS
     jobs = {}
     for path in sorted(root.glob("fold*/*.json")):
         s = json.loads(path.read_text(encoding="utf-8"))
@@ -175,7 +179,14 @@ for root in sorted(r for name in ["crossfit","lovo"] for r in (args.results/"edi
         finite = finite and all(np.isfinite(numbers))
     parts = [s for (fold,family),s in jobs.items() if family=="partitioned"]
     quiet = bool(parts) and all(s["quiet"] for s in parts)
-    if lovo:
+    if slot_run:
+        unseen = all(not set(s["versions"])&set(config.HELD_OUT) for s in jobs.values()) if lovo else True
+        lines.append(f"- every fold's autoencoder quiet on clean tokens at the chosen alpha: {quiet} (reported only)")
+        verdicts += [(f"every {root.name} slot fit finished",len(jobs)==len(expected)),
+                     (f"no {root.name} slot editor was trained on a scene it edits or on a validation scene",hygiene),
+                     (f"no {root.name} slot editor was trained on a held out version",unseen),
+                     (f"every number of the {root.name} slot fits is finite",finite)]
+    elif lovo:
         unseen = all(not set(s["versions"])&set(config.HELD_OUT) for s in jobs.values())
         lines.append(f"- every fold's autoencoder quiet on clean tokens at the chosen alpha: {quiet} (reported only, RULES 13.6)")
         verdicts += [("every job of the leave out fits finished",len(jobs)==len(expected)),
@@ -188,6 +199,24 @@ for root in sorted(r for name in ["crossfit","lovo"] for r in (args.results/"edi
                      ("every fold's autoencoder is quiet on clean tokens at the chosen alpha before the test",quiet),
                      ("every number of the cross fit is finite",finite)]
     lines.append("")
+
+for folder in sorted((args.results/"slots").glob("*/*")):
+    slots = np.load(folder/"slots.npz")
+    tags = [name[len("overlap_"):] for name in slots.files if name.startswith("overlap_")]
+    overlap = sum(int(slots[f"overlap_{tag}"]) for tag in tags)
+    seen = sum(int(slots[f"held_out_seen_{tag}"]) for tag in tags if tag.startswith("lovo"))
+    norms = np.concatenate([slots[f"decoder_norm_{tag}"] for tag in tags])
+    nonfinite = sum(int(slots[f"nonfinite_{tag}"]) for tag in tags)
+    finite = all(bool(np.isfinite(slots[name]).all()) for name in slots.files if slots[name].dtype.kind=="f")
+    clean_leak = max(float(slots[f"base_sum_{tag}"][0].sum()/slots[f"squares_{tag}"][0].sum()) for tag in tags)
+    lines += [f"## Slots {folder.parent.name} {folder.name}: {len(tags)} autoencoders read",
+              f"- test scenes found among the training scenes of their autoencoder (must be 0): {overlap}",
+              f"- held out versions seen by a leave out autoencoder (must be 0): {seen}",
+              f"- clutter decoder column lengths from {norms.min():.6f} to {norms.max():.6f} (must be 1)",
+              f"- leak of the clean picture against itself per square (must be below 1e-4): {clean_leak:.2e}",
+              f"- non finite activations (must be 0): {nonfinite}; every saved number finite: {finite}",""]
+    verdicts += [("no slot autoencoder was read on a scene it trained on",overlap==0),("no leave out slot autoencoder saw a held out version",seen==0),
+                 ("the clutter decoder columns have unit length",bool(np.allclose(norms,1.0,atol=1e-4))),("the clean picture has no leak against itself",clean_leak<1e-4),("every slot number is finite",nonfinite==0 and finite)]
 
 for folder in sorted((args.results/"mechanism").glob("*/*")):
     parts = [np.load(f) for f in sorted(folder.glob("chunk_*.npz"))]
