@@ -11,8 +11,8 @@ from kaggle_secrets import UserSecretsClient
 # a probe runs one stage on two scenes and a full mode runs it on every scene
 # MODEL is qwen4b for the main study and gemma4e4b for the replication, which starts with layersweepprobe and layersweep
 MODEL = "qwen4b"
-MODE = "test"
-COMMIT = "51083bc6d52fc2fedfd485ee079a162e8d3b1285"
+MODE = "lovoprobe"
+COMMIT = "c78526edb7fc317dd3167139497572783a001ca1"
 REPO = "https://github.com/Mohidali2005/ATML_Final_project.git"
 INSTALL = ["transformers==5.22.1"]
 CODE = Path("/tmp/code")
