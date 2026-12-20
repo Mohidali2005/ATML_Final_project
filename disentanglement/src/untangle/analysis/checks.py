@@ -142,13 +142,16 @@ for layer_folder in sorted((args.results/"editors").glob("*/*/layer*")):
         lines.append(f"- chosen: partitioned {c['partitioned']} ({'quiet' if c['partitioned_quiet'] else 'not quiet'}), plain {c['plain']}, candidate clutter slots per layer {c['candidates']}")
     lines.append("")
 
-for root in sorted((args.results/"editors").glob("*/*/crossfit")):
+# the test's cross fit and the leave out run's fits of RULES section 13
+for root in sorted(r for name in ["crossfit","lovo"] for r in (args.results/"editors").glob(f"*/*/{name}")):
     fold_of = folds()
+    lovo = root.name=="lovo"
+    expected = config.LOVO_JOBS if lovo else config.CROSSFIT_JOBS
     jobs = {}
     for path in sorted(root.glob("fold*/*.json")):
         s = json.loads(path.read_text(encoding="utf-8"))
         jobs[(s["fold"],s["family"])] = s
-    lines.append(f"## Cross fit {root.parent.parent.name} {root.parent.name}: {len(jobs)} of {len(config.CROSSFIT_JOBS)} jobs")
+    lines.append(f"## {'Leave out fits' if lovo else 'Cross fit'} {root.parent.parent.name} {root.parent.name}: {len(jobs)} of {len(expected)} jobs")
     hygiene = True
     finite = True
     for (fold,family),s in sorted(jobs.items()):
@@ -158,6 +161,8 @@ for root in sorted((args.results/"editors").glob("*/*/crossfit")):
         hygiene = hygiene and not train&tested and all(fold_of[x] not in ("val",fold) for x in train) and all(fold_of[x]==fold for x in tested)
         hygiene = hygiene and all(fold_of[x]=="val" for x in s["val_scenes"])
         line = f"- fold {fold} {family}: {len(train)} training scenes ({s['train_pairs']:,} pairs), {len(tested)} test scenes, {s['minutes']} min"
+        if lovo:
+            line += f", trained on {', '.join(s['versions'])}"
         if family=="partitioned":
             line += (f", {s['epochs']} epochs, mean edit on clean validation tokens at alpha {config.FROZEN['alpha']:g} {s['clean_edit_alpha']:.4g} "
                      f"(quiet below {s['quiet_limit']:.4g}), clean tokens with a clutter slot active {s['clutter_active_clean']:.1%}, dead task slots {s['dead_task']:.1%}")
@@ -169,10 +174,19 @@ for root in sorted((args.results/"editors").glob("*/*/crossfit")):
         numbers = [v for k,v in s.items() if isinstance(v,float) and not k.startswith("leak_explained")]
         finite = finite and all(np.isfinite(numbers))
     parts = [s for (fold,family),s in jobs.items() if family=="partitioned"]
-    verdicts += [("every job of the cross fit finished",len(jobs)==len(config.CROSSFIT_JOBS)),
-                 ("no editor was trained on a scene it edits or on a validation scene",hygiene),
-                 ("every fold's autoencoder is quiet on clean tokens at the chosen alpha before the test",bool(parts) and all(s["quiet"] for s in parts)),
-                 ("every number of the cross fit is finite",finite)]
+    quiet = bool(parts) and all(s["quiet"] for s in parts)
+    if lovo:
+        unseen = all(not set(s["versions"])&set(config.HELD_OUT) for s in jobs.values())
+        lines.append(f"- every fold's autoencoder quiet on clean tokens at the chosen alpha: {quiet} (reported only, RULES 13.6)")
+        verdicts += [("every job of the leave out fits finished",len(jobs)==len(expected)),
+                     ("no leave out editor was trained on a scene it edits or on a validation scene",hygiene),
+                     ("no leave out editor was trained on a held out version",unseen),
+                     ("every number of the leave out fits is finite",finite)]
+    else:
+        verdicts += [("every job of the cross fit finished",len(jobs)==len(expected)),
+                     ("no editor was trained on a scene it edits or on a validation scene",hygiene),
+                     ("every fold's autoencoder is quiet on clean tokens at the chosen alpha before the test",quiet),
+                     ("every number of the cross fit is finite",finite)]
     lines.append("")
 
 for folder in sorted((args.results/"mechanism").glob("*/*")):
@@ -223,15 +237,16 @@ for folder in sorted(f for f in (args.results/"eval").glob("*/*/*") if f.is_dir(
               "- every difference is a share of the size of the notes"]
     verdicts += [("nothing removed equals the plain row",gap==0 and same==1),("every answer parsed",parsed==1),
                  ("the edit inside the model is the editor's own output",hook.notna().any() and hook.max()==0)]
-    if folder.name=="test":
+    if folder.name in ["test","lovo"]:
         fold_of = folds()
         recorded = {int(x) for f in sorted((args.results/"acts_check"/folder.parent.parent.name/folder.parent.name).glob("chunk_*.npz")) for x in np.load(f)["scene_id"]}
         expected = {x for x in recorded if fold_of[x]!="val"}
         once = bool((table.groupby(["image_id","condition"]).size()==1).all())
         right_fold = bool((table["fold"].astype(str)==table["scene_id"].map(fold_of).astype(str)).all())
         covered = set(table["scene_id"])==expected
-        lines.append(f"- the test edits {table['scene_id'].nunique()} of the {len(expected)} recorded scenes outside validation, every picture and row once: {once}, every row with its scene's fold: {right_fold}")
-        verdicts += [("the test edits every scene outside validation once with its own fold's editors",once and right_fold and covered)]
+        run = "the test" if folder.name=="test" else "the leave out run"
+        lines.append(f"- {run} edits {table['scene_id'].nunique()} of the {len(expected)} recorded scenes outside validation, every picture and row once: {once}, every row with its scene's fold: {right_fold}")
+        verdicts += [(f"{run} edits every scene outside validation once with its own fold's editors",once and right_fold and covered)]
     if args.part1 is not None and "cluttered" in answers.columns:
         old = load_swap(args.part1/"swap"/folder.parent.parent.name/folder.parent.name)
         old_answers = old.pivot_table(index="image_id",columns="condition",values="answer",aggfunc="first")

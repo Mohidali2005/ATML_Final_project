@@ -81,6 +81,8 @@ EVAL_ROWS = {
     # the test keeps the oracle in a batch of eight rows so it can be compared exactly with the ceiling run
     "test":{"cluttered":[["nothing","oracle","sae","sae_random","sae_untouched","mlp"],["lin_a","lin_b","plain_sae"]],
             "clean":[["nothing","sae","sae_random","lin_a","lin_b","plain_sae","mlp"]]},
+    # the leave out run reads its own editors so it needs no oracle row
+    "lovo":{"cluttered":[["nothing","sae","sae_random","mlp"]],"clean":[["nothing","sae","mlp"]]},
 }
 
 # the settings chosen on validation in stages 2 and 3 and frozen before the test
@@ -112,5 +114,8 @@ FROZEN_BY_MODEL["gemma4e4b"] = {
 FROZEN = FROZEN_BY_MODEL[MODEL]
 # the test trains every editor again on each fold and the two gpus share these jobs so both take about as long
 CROSSFIT_JOBS = [(fold,family) for family in ["plain","partitioned","cheap"] for fold in range(FOLDS)]
+# the leave out run trains each fold's sae and mlp without these versions and then edits every version (RULES section 13)
+HELD_OUT = ["text_traps","everything"]
+LOVO_JOBS = [(fold,family) for family in ["partitioned","cheap"] for fold in range(FOLDS)]
 # the editors whose leak left and version information the mechanism tables read from the saved activations
 MECHANISM = ["sae","sae_random","lin_a","lin_b","plain_sae","mlp"]

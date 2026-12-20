@@ -17,20 +17,26 @@ def load_acts(folder,layer):
     return out
 
 
-def pairs(acts,scenes,device):
-    """Pair every image token of the chosen scenes with the same square of the clean picture"""
+def pairs(acts,scenes,device,versions=None):
+    """Pair every image token of the chosen scenes with the same square of the clean picture
+
+    versions names the versions to keep, with the clean picture first, and None keeps every version.
+    """
     pick = np.flatnonzero(np.isin(acts["scene_id"],scenes))
     assert len(pick)==len(set(scenes)),"every chosen scene must have activations"
-    h = torch.from_numpy(acts["h"][pick]).to(device)
-    n,versions,tokens,width = h.shape
+    names = [str(v) for v in acts["versions"][pick[0]]]
+    keep = list(range(len(names))) if versions is None else [names.index(v) for v in versions]
+    assert keep[0]==0,"the clean picture must be the first version kept"
+    h = torch.from_numpy(acts["h"][np.ix_(pick,keep)]).to(device)
+    n,kept,tokens,width = h.shape
     # version 0 is the clean picture so its tokens pair with themselves and their leak is exactly 0
     return {
         "x":h.reshape(-1,width),
-        "c":h[:,:1].expand(n,versions,tokens,width).reshape(-1,width),
-        "type":torch.from_numpy(acts["types"][pick].astype(np.int64)).to(device).reshape(-1),
-        "version":torch.arange(versions,device=device).view(1,versions,1).expand(n,versions,tokens).reshape(-1),
-        "scene":torch.as_tensor(acts["scene_id"][pick],device=device).view(n,1,1).expand(n,versions,tokens).reshape(-1),
-        "names":[str(v) for v in acts["versions"][pick[0]]],
+        "c":h[:,:1].expand(n,kept,tokens,width).reshape(-1,width),
+        "type":torch.from_numpy(acts["types"][np.ix_(pick,keep)].astype(np.int64)).to(device).reshape(-1),
+        "version":torch.arange(kept,device=device).view(1,kept,1).expand(n,kept,tokens).reshape(-1),
+        "scene":torch.as_tensor(acts["scene_id"][pick],device=device).view(n,1,1).expand(n,kept,tokens).reshape(-1),
+        "names":[names[v] for v in keep],
     }
 
 

@@ -213,6 +213,48 @@ pinned revision), Objects-VQA, with these differences only. Nothing below change
    has one worker; stages that only train editors or read saved activations use both GPUs. Runs that pass Kaggle's
    12-hour limit continue from their results folder (RESUME), and each new session records the activations again.
 
+## 13. Leave-one-version-out (fixed before any leave-out data)
+
+The first optional run of the plan. It asks whether the clutter-slot edit works on a kind of clutter that its
+autoencoder never saw in training.
+
+1. **Held out.** `text_traps` and `everything` (which contains the text of `text_traps`). Each fold's editors are
+   trained only on the pairs of the clean twins, `random_objects` and `lookalikes`, so no training picture contains
+   text.
+2. **Unchanged.** Qwen3-VL-4B, Objects-VQA, layer 16, the folds of rule 9.10 and the frozen settings of section 10
+   (partitioned SAE `part256_0.003` for 41 epochs, every clutter slot, α = −0.5; MLP for 46 epochs), with no early
+   stopping. Type weights and normalisation are fitted on each fold's training pairs. Validation scenes are neither
+   trained on nor tested. The quiet limit comes from all validation tokens, as in the test.
+3. **Rows.** Every cluttered picture of the 425 scenes outside validation, in all four versions: `nothing`, `sae`,
+   `sae_random` (rule 9.9, matched to this SAE's edit) and `mlp`, in batches of 6 rows with the plain clean and plain
+   cluttered rows. Every clean picture: `nothing`, `sae` and `mlp`.
+4. **Primary test.** On the 425 `text_traps` pictures, the gap closed by the leave-out SAE (section 2's formula, with
+   A and D from this run). **Success: its 95% range is above 0.** Required comparison: the leave-out SAE minus its
+   random edit on the same pictures, with the 95% range of the accuracy difference above 0.
+5. **Reading.**
+
+   | Result on `text_traps` | Reading |
+   |---|---|
+   | Gap closed above 0 and beats the random edit | The clutter slots carry over to a kind of clutter they never saw. |
+   | Gap closed above 0, does not beat the random edit | Edits help on the unseen clutter, but not through the clutter slots. |
+   | Gap closed not above 0 | The clutter slots do not carry over; they are specific to the clutter they were trained on. |
+
+6. **Reported alongside.** (a) Transfer: the leave-out gain over A as a share of the stage 4 gain over A on the same
+   pictures (editors trained on all four versions, Kaggle version 26), for the SAE and for the MLP, each run against
+   its own plain cluttered row, with ranges from paired scene resamples. (b) The leave-out SAE minus the leave-out MLP
+   on `text_traps`; the sparse edit is said to carry over better or worse only if the range excludes 0. (c) The same
+   tables for `everything`, for the two held-out versions pooled and for the two training versions. (d) Clean
+   pictures: each leave-out editor's accuracy change with its range, set against section 4's 2-point rule; this does
+   not change the reading. (e) Per fold results and each fold's quiet number. The run is not stopped by the quiet
+   check, because clean accuracy is measured directly.
+7. **Checks** (all must pass before any result is read): the `nothing` row equals its plain row exactly; every answer
+   parsed; no non-finite values; the hook's edit equals the editor run outside the model on the first 20 scenes,
+   exactly; no editor was trained on a scene it edits, on a validation scene or on a held-out version (asserted in the
+   code and recorded for every fold); every scene outside validation is edited once with its own fold's editors; the
+   plain answers equal Part 1's full run on at least 99% of pictures (rule 9.11).
+8. **Compute.** One Kaggle session (activations, the leave-out fits and the evaluation, about 3 GPU hours), after a
+   6-scene probe.
+
 ## Change log
 
 - 2026-12-03: frozen as above.
@@ -318,3 +360,5 @@ pinned revision), Objects-VQA, with these differences only. Nothing below change
   The clean check of section 4 fails: the drop is 1.9 [0.2, 3.8] points, so its upper end is not below 2 points. It is
   reported, as section 4 says, and changes no other reading. The test-stage probe's quiet check failed as expected
   (4 training scenes per fold); evaluate.py exempts probes from that gate by design.
+- 2026-12-20, before any leave-out data: section 13 added for the leave-one-version-out run, the first optional run of
+  the plan. Sections 1 to 12 and every earlier result are unchanged.

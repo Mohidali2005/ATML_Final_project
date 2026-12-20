@@ -41,6 +41,9 @@ STAGES = {
     "crossfit":{"module":"untangle.crossfit","folder":EDITORS,"pattern":"crossfit/fold*/*.json","expected":len(config.CROSSFIT_JOBS),"no_model":True,"frozen":True},
     "mechanism":{"module":"untangle.mechanism","folder":MECHANISM,"pattern":"chunk_*.npz","no_model":True,"frozen":True},
     "test":{"module":"untangle.evaluate","folder":EVAL,"pattern":"test/chunk_*.csv","args":["--rows","test"],"frozen":True},
+    # the leave out run of RULES section 13 trains each fold's sae and mlp without the held out versions and edits every version
+    "lovofit":{"module":"untangle.crossfit","folder":EDITORS,"pattern":"lovo/fold*/*.json","expected":len(config.LOVO_JOBS),"args":["--leave-out"],"no_model":True,"frozen":True},
+    "lovo":{"module":"untangle.evaluate","folder":EVAL,"pattern":"lovo/chunk_*.csv","args":["--rows","lovo"],"frozen":True},
 }
 # kaggle gives two t4 gpus
 GPUS = 2

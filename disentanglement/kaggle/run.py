@@ -37,6 +37,9 @@ MODES = {
     # six scenes give every fold one scene to edit and four to train on with one validation scene
     "testprobe":{"scenes":"6","chunk":"1","stages":["acts","crossfit","mechanism","test"]},
     "test":{"scenes":"0","chunk":"20","stages":["acts","crossfit","mechanism","test"]},
+    # the leave out run of RULES section 13 with the same six scene probe as the test
+    "lovoprobe":{"scenes":"6","chunk":"1","stages":["acts","lovofit","lovo"]},
+    "lovo":{"scenes":"0","chunk":"20","stages":["acts","lovofit","lovo"]},
 }
 
 

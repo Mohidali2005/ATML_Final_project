@@ -51,7 +51,8 @@ if __name__=="__main__":
     spec = config.EVAL_ROWS[args.rows]
     folder = EDITORS/args.model/args.dataset
     names = sorted({name for batches in spec.values() for batch in batches for name in batch})
-    test = args.rows=="test"
+    # the test and the leave out run edit every scene outside validation with its own fold's editors
+    test = args.rows in ["test","lovo"]
     fold_of = folds()
     # every editor that does not depend on the picture is made once and the test makes its editors per fold
     made = {}
@@ -72,10 +73,11 @@ if __name__=="__main__":
             sae,mean,scale,order = saes[layer]
             slots = list(autoencoder.clutter_slots(sae)) if k=="all" else [sae.task+s for s in order[:int(k)]]
             made[name] = autoencoder.SlotEdit(sae,mean,scale,slots,alpha)
-    crossfit = folder/"crossfit"
+    crossfit = folder/("lovo" if args.rows=="lovo" else "crossfit")
+    families = sorted({family for _,family in (config.LOVO_JOBS if args.rows=="lovo" else config.CROSSFIT_JOBS)})
     by_fold = {}
     trained = {}
-    if test:
+    if args.rows=="test":
         fits = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(crossfit.glob("fold*/partitioned.json"))]
         # the test starts only when every fold's edit is quiet on clean tokens but a probe trains on too few scenes for that
         assert fits and (all(f["quiet"] for f in fits) or os.environ.get("TANGLE_SCENES","0")!="0"),"an autoencoder is not quiet on clean tokens so the test must not run"
@@ -106,13 +108,18 @@ if __name__=="__main__":
             if test and fold not in by_fold:
                 where = crossfit/f"fold{fold}"
                 part,part_state = autoencoder.load(where/"sae.pt")
-                whole,whole_state = autoencoder.load(where/"plain.pt")
-                order = [int(r["slot"]) for r in records.read_csv(where/"plain_rank.csv")]
                 by_fold[fold] = {"nothing":editors.Nothing(),"oracle":editors.Oracle(),
                                  "sae":autoencoder.SlotEdit(part.to(model.device),part_state["mean"].to(model.device),part_state["scale"],autoencoder.clutter_slots(part),config.FROZEN["alpha"]),
-                                 "plain_sae":autoencoder.SlotEdit(whole.to(model.device),whole_state["mean"].to(model.device),whole_state["scale"],order[:config.FROZEN["plain"]["features"]],config.FROZEN["alpha"]),
                                  **{name:editors.load(where/f"{name}.pt") for name in ["lin_a","lin_b","mlp"]}}
-                trained[fold] = set().union(*[json.loads((where/f"{family}.json").read_text(encoding="utf-8"))["train_scenes"] for family in ["partitioned","plain","cheap"]])
+                # only the test trains a plain autoencoder
+                if args.rows=="test":
+                    whole,whole_state = autoencoder.load(where/"plain.pt")
+                    order = [int(r["slot"]) for r in records.read_csv(where/"plain_rank.csv")]
+                    by_fold[fold]["plain_sae"] = autoencoder.SlotEdit(whole.to(model.device),whole_state["mean"].to(model.device),whole_state["scale"],order[:config.FROZEN["plain"]["features"]],config.FROZEN["alpha"])
+                fits = [json.loads((where/f"{family}.json").read_text(encoding="utf-8")) for family in families]
+                trained[fold] = set().union(*[fit["train_scenes"] for fit in fits])
+                # a leave out editor must never have seen a held out version
+                assert args.rows!="lovo" or not set().union(*[fit["versions"] for fit in fits])&set(config.HELD_OUT),f"fold {fold} saw a held out version"
             # no editor of the test may have been trained on the scene it edits
             assert not test or scene["scene_id"] not in trained[fold],f"scene {scene['scene_id']} was in its own editors' training scenes"
             use = by_fold[fold] if test else made
