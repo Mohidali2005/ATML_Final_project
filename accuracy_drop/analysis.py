@@ -1,4 +1,4 @@
-# computes every study 3 result (H1 to H8) from the saved answers and the dataset metadata
+# computes every study 3 result (H1 to H6) from the saved answers and the dataset metadata
 # all intervals are 95% bootstrap intervals over whole scenes as fixed in docs/study3_methodology.pdf
 import argparse
 import json
@@ -13,7 +13,6 @@ DATASETS = {
     "shapes":"atml-shapes-vqa/shapes-vqa-distractors",
     "hard":"atml-shapes-vqa/shapes-vqa-hard",
     "objects":"atml-shapes-vqa/objects-vqa",
-    "lines":"atml-shapes-vqa/lines-vqa",
 }
 CLASSES = {
     "shapes":["circle","triangle","square","star"],
@@ -51,12 +50,6 @@ def parse_counts(text,classes):
             return None
         counts[c] = to_int(found.group(1))
     return counts
-
-
-def parse_box(text):
-    """Return the box number the answer gives or None when there is none"""
-    found = re.search(r"\bbox\b\s*[:#]?\s*"+NUMBER+r"\b",str(text).lower())
-    return to_int(found.group(1)) if found else None
 
 
 def scene_groups(scenes):
@@ -132,12 +125,6 @@ def verdict(result,want="above"):
     return "includes 0"
 
 
-def rank_state(values):
-    """Turn the rank_kept column into kept changed or empty whatever way it was stored"""
-    text = pd.Series(values).astype(str).str.strip().str.lower()
-    return text.map(lambda t:"kept" if t in ("yes","true","1","1.0") else ("changed" if t in ("no","false","0","0.0") else ""))
-
-
 def objects_of(value):
     """Return the object list of one image whether it was stored as text or as a list"""
     return json.loads(value) if isinstance(value,str) else list(value)
@@ -146,11 +133,6 @@ def objects_of(value):
 def load_frame(name,meta,preds):
     """Join the metadata and the answers of one dataset and add the parsed answers"""
     frame = meta.merge(preds,on="image_id",how="inner")
-    if name=="lines":
-        frame["pred_box"] = [parse_box(t) for t in frame["prediction"]]
-        frame["parsed"] = frame["pred_box"].notna()
-        frame["correct"] = (frame["pred_box"]==frame["target_box"].astype(int)).astype(float)
-        return frame
     classes = CLASSES[name]
     # the dataset stores the true counts as text so they are turned into numbers first
     for c in classes:
@@ -173,7 +155,7 @@ def wide(frame,column):
 
 def analyse(frames,nameability):
     """Compute every table and verdict of the plan from the joined frames"""
-    out = {"accuracy":{},"H1":{},"H2":{},"H3":{},"H4":{},"H5":{},"H6":{},"H7":{},"H8":{}}
+    out = {"accuracy":{},"H1":{},"H2":{},"H3":{},"H4":{},"H5":{},"H6":{}}
     correct = {name:wide(frame,"correct") for name,frame in frames.items()}
     drop = {name:table.rsub(table["clean"],axis=0) for name,table in correct.items()}
     # accuracy and parse rate of every version, always reported
@@ -181,10 +163,9 @@ def analyse(frames,nameability):
         rows = {}
         for version,part in frame.groupby("version"):
             row = {"images":int(len(part)),"accuracy":round(float(part["correct"].mean()),4),"parsed":round(float(part["parsed"].mean()),4)}
-            if name!="lines":
-                truth_total = part[["count_"+c for c in CLASSES[name]]].sum(1)
-                row["abs_err"] = round(float((part[["pred_"+c for c in CLASSES[name]]].to_numpy(float)-part[["count_"+c for c in CLASSES[name]]].to_numpy(float)).__abs__().sum(1)[part["parsed"].to_numpy()].mean()),4)
-                row["total_bias"] = round(float((part["pred_total"]-truth_total).mean()),4)
+            truth_total = part[["count_"+c for c in CLASSES[name]]].sum(1)
+            row["abs_err"] = round(float((part[["pred_"+c for c in CLASSES[name]]].to_numpy(float)-part[["count_"+c for c in CLASSES[name]]].to_numpy(float)).__abs__().sum(1)[part["parsed"].to_numpy()].mean()),4)
+            row["total_bias"] = round(float((part["pred_total"]-truth_total).mean()),4)
             rows[version] = row
         out["accuracy"][name] = rows
     # H1 names test and similarity test
@@ -252,18 +233,6 @@ def analyse(frames,nameability):
     for name in ("hard","objects"):
         if name in frames:
             out["H6"]["copy_"+name] = copying(frames[name],name)
-    # H7 and H8 on the lines
-    if "lines" in frames:
-        lines = frames["lines"]
-        d = drop["lines"]
-        out["H7"]["plain_clutter_drop"] = boot_mean(d["crossings_0"],71)
-        changed = lines[lines["version"].isin(["crossings_2","crossings_4","crossings_8"])&(rank_state(lines["rank_kept"]).to_numpy()=="changed")].copy()
-        changed["crossings"] = changed["num_crossings"].astype(float)
-        out["H7"]["rank_changed_images"] = {v:int((changed["version"]==v).sum()) for v in ["crossings_2","crossings_4","crossings_8"]}
-        out["H7"]["slope_per_crossing_rank_changed"] = boot_slope(changed,["crossings"],72)["crossings"]
-        out["H7"]["by_version"] = line_table(lines)
-        c = correct["lines"]
-        out["H8"]["colored_minus_plain"] = boot_mean(c["crossings_4_colored"]-c["crossings_4"],81)
     return out
 
 
@@ -379,27 +348,6 @@ def copying(frame,name):
     return {"claims":examples,"copy_rate":copy,"clean_baseline":baseline,"difference":diff,"scenes":used}
 
 
-def line_table(lines):
-    """Accuracy jumped other and no line shares per version and accuracy for kept and changed rank"""
-    rows = {}
-    for version,part in lines.groupby("version"):
-        crossed = [set(map(int,re.findall(r"\d+",str(b)))) for b in part["crossed_boxes"]]
-        others = [set(map(int,re.findall(r"\d+",str(b)))) for b in part["distractor_boxes"]]
-        guess = part["pred_box"].tolist()
-        target = part["target_box"].astype(int).tolist()
-        jumped = [g is not None and not np.isnan(g) and g!=t and int(g) in cr for g,t,cr in zip(guess,target,crossed)]
-        other = [g is not None and not np.isnan(g) and g!=t and int(g) in ot and int(g) not in cr for g,t,cr,ot in zip(guess,target,crossed,others)]
-        kept = rank_state(part["rank_kept"]).to_numpy()
-        rows[version] = {
-            "accuracy":round(float(part["correct"].mean()),4),
-            "jumped":round(float(np.mean(jumped)),4),
-            "other_line":round(float(np.mean(other)),4),
-            "accuracy_rank_kept":round(float(part[kept=="kept"]["correct"].mean()),4) if (kept=="kept").any() else None,
-            "accuracy_rank_changed":round(float(part[kept=="changed"]["correct"].mean()),4) if (kept=="changed").any() else None,
-        }
-    return rows
-
-
 def summary(out):
     """Write the main results as plain lines for the log"""
     lines = []
@@ -430,12 +378,6 @@ def summary(out):
         if key in out["H6"] and out["H6"][key].get("claims"):
             r = out["H6"][key]["difference"]
             lines.append(f"H6 {key} ({out['H6'][key]['claims']} claims): {r['value']:+.3f} [{r['low']:+.3f},{r['high']:+.3f}] -> {verdict(r)}")
-    if "slope_per_crossing_rank_changed" in out["H7"]:
-        r = out["H7"]["slope_per_crossing_rank_changed"]
-        lines.append(f"H7 accuracy per crossing (rank changed): {r['value']:+.3f} [{r['low']:+.3f},{r['high']:+.3f}] -> {verdict(r,'below')}")
-    if "colored_minus_plain" in out["H8"]:
-        r = out["H8"]["colored_minus_plain"]
-        lines.append(f"H8 colored minus plain: {r['value']:+.3f} [{r['low']:+.3f},{r['high']:+.3f}] -> {verdict(r)}")
     return "\n".join(lines)
 
 

@@ -14,7 +14,6 @@ Score a VLM's answers on the Shapes-VQA distractor dataset.
 
 You can also import the helpers in your own code:
        from vqa_scoring import parse_answer, score_answer
-       from vqa_scoring import parse_box, score_box          # Lines-VQA ("box: 5" answers)
 """
 from __future__ import annotations
 
@@ -32,7 +31,6 @@ DATASETS = {
     "scene": ("shapes_vqa_dataset/metadata.csv", "atml-shapes-vqa/shapes-vqa-distractors"),
     "hard": ("shapes_vqa_hard/metadata.csv", "atml-shapes-vqa/shapes-vqa-hard"),
     "obj": ("objects_vqa/metadata.csv", "atml-shapes-vqa/objects-vqa"),
-    "line": ("lines_vqa/metadata.csv", "atml-shapes-vqa/lines-vqa"),
 }
 
 _WORDS = {"zero": 0, "no": 0, "none": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
@@ -89,35 +87,6 @@ def score_answer(prediction: str, truth: dict) -> dict:
     return res
 
 
-def parse_box(text: str):
-    """Lines-VQA: the box number in an answer ("box: 5", "Box 5", "box #5", "box five"), else the only
-    number in the text ("5", "It ends at 5"). None if there is no box number or it is ambiguous."""
-    t = re.sub(r"[*_`]", "", str(text).lower())
-    m = re.search(rf"\bbox(?:es)?\b\s*(?:number|no\.|#)?\s*[:=\-]?\s*{_NUM}\b", t)
-    if m:
-        return _to_int(m.group(1))
-    nums = set(re.findall(r"\b\d+\b", t))
-    return int(nums.pop()) if len(nums) == 1 else None
-
-
-def _boxes(field: str) -> set:
-    return {int(b) for b in str(field).split(",") if b.strip()}
-
-
-def score_box(prediction: str, row: dict) -> dict:
-    """Lines-VQA: compare a prediction with a metadata row (needs target_box, distractor_boxes, crossed_boxes)."""
-    pred, truth = parse_box(prediction), int(row["target_box"])
-    others, crossed = _boxes(row.get("distractor_boxes", "")), _boxes(row.get("crossed_boxes", ""))
-    return {
-        "parsed": pred is not None,
-        "exact_match": pred == truth,
-        "pred_box": pred,
-        "other_line": pred in others,          # ended at a box where another line ends
-        "jumped": pred in crossed,             # ... a line that crosses the target (switched lines at a crossing)
-        "no_line": pred is not None and pred != truth and pred not in others,
-    }
-
-
 def mcnemar_p(b: int, c: int) -> float:
     """Exact two-sided McNemar test on discordant pairs (b, c)."""
     n = b + c
@@ -149,28 +118,6 @@ def _print_count_table(by_version, versions, vw, classes):
               + f" {_pct(sum(x['total_bias'] > 0 for x in g) / n):>8} {_pct(mean('parsed')):>7}")
     print(f"\nexact = all {len(classes)} counts right | total = total count right | abs_err = mean summed count error"
           "\novercnt = % of images where the model counted MORE targets than there are")
-
-
-def _print_trace_table(by_version, versions, vw):
-    header = (f"{'version':<{vw}} {'n':>4} {'acc':>7} {'jumped':>7} {'other':>7} {'no_line':>8} {'parsed':>7}"
-              f"   {'acc if rank kept':>17} {'acc if changed':>15}")
-    print(header)
-    print("-" * len(header))
-    for v in versions:
-        g = by_version.get(v)
-        if not g:
-            continue
-        n = len(g)
-        mean = lambda key, rows=g: sum(bool(x[key]) for x in rows) / max(1, len(rows))
-        kept = [x for x in g if x["rank_kept"] == "yes"]
-        changed = [x for x in g if x["rank_kept"] == "no"]
-        split = lambda rows: f"{_pct(mean('exact_match', rows))} (n={len(rows)})" if rows else "-"
-        print(f"{v:<{vw}} {n:>4} {_pct(mean('exact_match')):>7} {_pct(mean('jumped')):>7} {_pct(mean('other_line')):>7}"
-              f" {_pct(mean('no_line')):>8} {_pct(mean('parsed')):>7}   {split(kept):>17} {split(changed):>15}")
-    print("\nacc = right box | jumped = answered the box of a line that crosses the target (switched lines at a crossing)"
-          "\nother = box of any other line | no_line = a box no line ends in"
-          "\nrank kept = the target ends at the same rank among line ends as it starts among the dots, so")
-    print("            'the line goes straight across' would also be right; compare both columns")
 
 
 def main():
@@ -213,14 +160,12 @@ def main():
     if missing:
         print(f"WARNING: {len(missing)} images in split '{args.split}' have no prediction (skipped), e.g. {missing[:3]}")
 
-    trace = "target_box" in next(iter(meta.values()))          # Lines-VQA: one box number per image
     scored = []
     for r in wanted:
         if r["image_id"] in preds:
-            s = score_box(preds[r["image_id"]], r) if trace else score_answer(preds[r["image_id"]], counts_from_row(r))
-            extra = {"rank_kept": r["rank_kept"]} if trace else {}
+            s = score_answer(preds[r["image_id"]], counts_from_row(r))
             scored.append({"image_id": r["image_id"], "scene_id": r["scene_id"], "version": r["version"],
-                           "answer": r["answer"], "prediction": preds[r["image_id"]], **extra, **s})
+                           "answer": r["answer"], "prediction": preds[r["image_id"]], **s})
     if not scored:
         raise SystemExit("nothing to score")
 
@@ -230,10 +175,7 @@ def main():
 
     vw = max(12, max(len(v) for v in versions) + 1)
     print(f"\nResults on split '{args.split}'  ({len(scored)} images)\n")
-    if trace:
-        _print_trace_table(by_version, versions, vw)
-    else:
-        _print_count_table(by_version, versions, vw, classes_from_row(next(iter(meta.values()))))
+    _print_count_table(by_version, versions, vw, classes_from_row(next(iter(meta.values()))))
 
     # paired comparison against the clean version of the same scene
     exact = {(s["scene_id"], s["version"]): s["exact_match"] for s in scored}

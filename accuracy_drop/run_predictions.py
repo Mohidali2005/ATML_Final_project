@@ -1,4 +1,4 @@
-# runs one vlm on the four clutter datasets and saves its raw answers as one csv per dataset
+# runs one vlm on the three clutter datasets and saves its raw answers as one csv per dataset
 # meant for a kaggle gpu notebook with the HF_TOKEN secret set as an environment variable
 import argparse
 import csv
@@ -22,7 +22,6 @@ DATASETS = {
     "shapes":"atml-shapes-vqa/shapes-vqa-distractors",
     "hard":"atml-shapes-vqa/shapes-vqa-hard",
     "objects":"atml-shapes-vqa/objects-vqa",
-    "lines":"atml-shapes-vqa/lines-vqa",
 }
 # the reply is started with the first words of the required answer format so the model answers instead of explaining
 # the same start is used for every version of a dataset so versions stay comparable
@@ -30,7 +29,6 @@ PREFILL = {
     "shapes":"circle:",
     "hard":"circle:",
     "objects":"apple:",
-    "lines":"box:",
 }
 MAX_NEW_TOKENS = 64
 

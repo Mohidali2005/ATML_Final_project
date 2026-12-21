@@ -4,7 +4,7 @@ Zoya Khan, Zehra Talat, Maryam Zafar, Mohid Ali
 Advanced Topics in Machine Learning, Group 16, 2026
 
 Vision-language models get worse at simple questions when the image also has clutter in it: look-alike objects,
-misleading text, random objects. We built four VQA datasets where every scene comes in a clean version and several
+misleading text, random objects. We built three VQA datasets where every scene comes in a clean version and several
 cluttered ones, with the target objects pixel-identical in all of them, and used them to ask three questions:
 
 1. How much does each kind of clutter hurt accuracy?
@@ -35,7 +35,6 @@ Python 3.11, then `pip install -r requirements.txt`.
 | Shapes-VQA | count circles, triangles, squares and stars | 2,000 |
 | Shapes-VQA Hard | count the shapes of one colour | 5,000 |
 | Objects-VQA | count apples, cats, dogs and cars | 2,500 |
-| Lines-VQA | follow a line from a dot to a numbered box | 3,000 |
 
 Each has 500 scenes (512 x 512), split by scene into 350 train, 75 validation and 75 test. They live in the private
 Hugging Face organisation `atml-shapes-vqa`, and can be rebuilt exactly:
@@ -44,7 +43,6 @@ Hugging Face organisation `atml-shapes-vqa`, and can be rebuilt exactly:
 python datasets/generate_dataset.py --overwrite
 python datasets/generate_hard_dataset.py --overwrite
 python datasets/generate_objects_dataset.py --overwrite
-python datasets/generate_lines_dataset.py --overwrite
 python datasets/validate_dataset.py --data data/objects_vqa
 python datasets/vqa_scoring.py --predictions preds.csv --split test
 ```
