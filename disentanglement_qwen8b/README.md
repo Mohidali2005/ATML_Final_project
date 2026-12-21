@@ -13,6 +13,13 @@ generator `generate_objects_dataset.py`, which is run as it is to rebuild the da
 reachable. Both come from the team repo at the pinned commit and are checked against their pinned sha256; the rebuilt
 data must match the dataset's pinned hashes (metadata md5 and the sha256 of every image's bytes) exactly.
 
+## Results
+
+The tables are in `stats/`, made from the Kaggle runs with the analysis modules here. On the 1,700 cluttered pictures
+outside validation the autoencoder edit raises exact-match accuracy from 57.2% to 71.1%, closing 33.8 [28.6, 38.8]% of the
+gap to clean, and clean pictures stay at 98.4%. The MLP denoiser closes 72.4%. The rules chose k = "all", so the
+`sae_random_slots` row switches off the same slots as `sae` and is not a separate control.
+
 ## Pre-registered 8B notes
 
 These restate nothing from `part2/RULES.md`; they settle only what RULES.md leaves open for a second model, or
